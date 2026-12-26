@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="am"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ዳሽቦርድ</title><style>
+*{box-sizing:border-box}
+body{margin:0;background:linear-gradient(160deg,#eef4ff,#f7f1ff);color:#17213a;font-family:"Noto Sans Ethiopic",system-ui,sans-serif;min-height:100vh}
+header{background:linear-gradient(120deg,#1e3a8a,#6d28d9);color:#fff;padding:26px 18px;text-align:center}
+header h1{margin:0;font-size:22px}header p{margin:6px 0 0;opacity:.85;font-size:14px}
+main{max-width:640px;margin:0 auto;padding:16px}
+.card{background:#fff;border-radius:16px;padding:18px;box-shadow:0 8px 30px #1e3a8a1a;margin-bottom:14px}
+label{display:block;font-weight:700;font-size:14px;margin:14px 0 6px}
+input,select{width:100%;padding:12px;font:inherit;font-size:16px;border:1px solid #cbd5e1;border-radius:10px;background:#fff;color:inherit}
+input:focus,select:focus{outline:3px solid #a78bfa55;border-color:#6d28d9}
+button{font:inherit;font-weight:700;border:0;border-radius:10px;padding:13px 16px;background:#6d28d9;color:#fff}
+button.wide{width:100%;margin-top:20px}button:disabled{opacity:.6}
+button.light{background:#ede9fe;color:#4c1d95}button.del{background:#fee2e2;color:#b91c1c;padding:8px 12px;font-size:13px}
+.msg{margin-top:12px;font-weight:700;text-align:center}.ok{color:#15803d}.bad{color:#b91c1c}
+.stats{display:flex;gap:10px}.stats .card{flex:1;text-align:center;padding:12px}.stats b{display:block;font-size:28px;color:#4c1d95}
+.row{display:flex;gap:8px;margin-bottom:12px;flex-wrap:wrap}.row>*{flex:1}
+.student{overflow-wrap:anywhere;font-size:14px;line-height:1.8}.student h3{margin:0 0 4px;font-size:17px}
+[hidden]{display:none!important}
+</style></head><body>
+<header><h1>📊 የምዝገባ ዳሽቦርድ</h1></header>
+<main>
+<form class="card" id="login"><label for="email">ኢሜይል</label><input id="email" type="email" required autocomplete="username">
+<label for="pass">የይለፍ ቃል</label><input id="pass" type="password" required autocomplete="current-password">
+<button class="wide">ግባ</button><div class="msg bad" id="msg"></div></form>
+<section id="dash" hidden>
+<div class="stats"><div class="card">ጠቅላላ<b id="all">0</b></div><div class="card">ወንድ<b id="m">0</b></div><div class="card">ሴት<b id="w">0</b></div></div>
+<div class="row"><input id="q" placeholder="🔍 ስም፣ ስልክ ወይም ክፍል ፈልግ"></div>
+<div class="row"><button class="light" id="ref">↻ አድስ</button><button class="light" id="csv">⬇ Excel (CSV)</button><button class="light" id="out">ውጣ</button></div>
+<div id="list"></div></section>
+</main>
+<script>
+const SUPABASE_URL = "https://ebgqnnywnzlytreaboeg.supabase.co";
+const SUPABASE_KEY = "sb_publishable_Q3nefGcGSg8LF1I2NCtc_Q_zGRaMOmP";
+</script>
+<script>
+const $=i=>document.getElementById(i);let token='',rows=[];
+const cols={student_name:'ተማሪ',sex:'ጾታ',birth_date:'የትውልድ ቀን',grade:'ክፍል',previous_school:'የቀድሞ ት/ቤት',parent_name:'ወላጅ',phone:'ስልክ',address:'አድራሻ',created_at:'የተመዘገበበት'};
+const api=(path,o={})=>fetch(SUPABASE_URL+path,{...o,headers:{apikey:SUPABASE_KEY,'Content-Type':'application/json',...(token&&{Authorization:'Bearer '+token}),...o.headers}});
+const val=(r,k)=>k==='created_at'?new Date(r[k]).toLocaleString():(r[k]||'-');
+function show(){const q=$('q').value.toLowerCase();$('all').textContent=rows.length;
+$('m').textContent=rows.filter(r=>r.sex==='ወንድ').length;$('w').textContent=rows.filter(r=>r.sex==='ሴት').length;
+const found=rows.filter(r=>[r.student_name,r.phone,r.grade].join(' ').toLowerCase().includes(q));
+$('list').replaceChildren(...found.map(r=>{const d=document.createElement('div');d.className='card student';
+const h=document.createElement('h3');h.textContent=r.student_name;d.append(h);
+for(const k in cols){if(k==='student_name')continue;const p=document.createElement('div');p.textContent=cols[k]+'፦ '+val(r,k);d.append(p)}
+const b=document.createElement('button');b.className='del';b.textContent='ሰርዝ';
+let armed=false;b.onclick=async()=>{if(!armed){armed=true;b.textContent='እርግጠኛ ነዎት? እንደገና ይጫኑ';return}
+const x=await api('/rest/v1/students?id=eq.'+r.id,{method:'DELETE'});if(x.ok)load();else b.textContent='አልተሰረዘም'};d.append(b);return d}));
+if(!found.length)$('list').textContent='ምንም ምዝገባ የለም'}
+async function load(){const r=await api('/rest/v1/students?select=*&order=created_at.desc');
+if(!r.ok){logout();$('msg').textContent='እንደገና ይግቡ';return}rows=await r.json();show()}
+function logout(){token='';rows=[];$('list').replaceChildren();$('dash').hidden=true;$('login').hidden=false}
+$('login').onsubmit=async e=>{e.preventDefault();$('msg').textContent='';
+if(!SUPABASE_URL||!SUPABASE_KEY){$('msg').textContent='ዳታቤዙ ገና አልተገናኘም';return}
+try{const r=await api('/auth/v1/token?grant_type=password',{method:'POST',body:JSON.stringify({email:$('email').value.trim(),password:$('pass').value})});
+if(!r.ok)throw 0;token=(await r.json()).access_token;$('pass').value='';$('login').hidden=true;$('dash').hidden=false;await load()}
+catch(x){$('msg').textContent='ኢሜይል ወይም የይለፍ ቃል ተሳስቷል'}};
+$('q').oninput=show;$('ref').onclick=load;$('out').onclick=logout;
+$('csv').onclick=()=>{const c=v=>{v=String(v);if(/^[=+\-@]/.test(v))v="'"+v;return '"'+v.replace(/"/g,'""')+'"'};
+const t=[Object.values(cols),...rows.map(r=>Object.keys(cols).map(k=>val(r,k)))].map(a=>a.map(c).join(',')).join('\n');
+const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\ufeff'+t],{type:'text/csv'}));a.download='students.csv';a.click()};
+</script></body></html>
