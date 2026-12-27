@@ -41,6 +41,7 @@ footer{background:#220b40;color:#fff;text-align:center;padding:30px 16px}footer 
 <div data-tab="news" hidden><form class="card" id="nf"><h3 id="nh">አዲስ ዜና</h3><label for="nt">ርዕስ</label><input id="nt" required maxlength="150"><label for="nb">ዝርዝር</label><textarea id="nb" rows="5"></textarea><label for="ni">ፎቶ (ከፈለጉ)</label><input id="ni" type="file" accept="image/*"><p><button>ለጥፍ</button> <button type="button" class="soft" id="nc" hidden>ሰርዝ ማስተካከያ</button></p></form><div id="news"></div></div>
 <div data-tab="gallery" hidden><form class="card" id="gf"><h3>ፎቶ ጨምር</h3><label for="gc">መግለጫ</label><input id="gc" maxlength="100"><label for="gi">ፎቶ</label><input id="gi" type="file" accept="image/*" required><p><button>ጨምር</button></p></form><div id="gallery"></div></div>
 <div data-tab="messages" hidden><div id="messages"></div></div>
+<div data-tab="account" hidden><form class="card" id="pf"><h3>የይለፍ ቃል መቀየር</h3><label for="old">አሁን ያለው የይለፍ ቃል</label><input id="old" type="password" required autocomplete="current-password"><label for="np">አዲስ የይለፍ ቃል (ቢያንስ 8 ፊደል)</label><input id="np" type="password" required minlength="8" autocomplete="new-password"><label for="np2">አዲሱን ይድገሙ</label><input id="np2" type="password" required minlength="8" autocomplete="new-password"><p><button>ቀይር</button></p><div class="msg" id="pm" role="status"></div></form></div>
 <div data-tab="settings" hidden><form class="card" id="sf"><label for="s_phone">ስልክ</label><input id="s_phone"><label for="s_address">አድራሻ</label><input id="s_address"><label for="s_principal">የርዕሰ መምህሩ መልእክት</label><textarea id="s_principal" rows="5"></textarea><label for="s_reg_open">ምዝገባ</label><select id="s_reg_open"><option value="yes">ክፍት</option><option value="no">ዝግ</option></select><p><button>አስቀምጥ</button></p></form></div>
 </div></section>
 <script>const URL_="https://ebgqnnywnzlytreaboeg.supabase.co",KEY="sb_publishable_Q3nefGcGSg8LF1I2NCtc_Q_zGRaMOmP";
@@ -55,8 +56,8 @@ let th;try{th=localStorage.getItem('theme')}catch(e){}
 setTheme(th||(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'));
 $('theme').onclick=()=>{const t=document.documentElement.dataset.theme==='dark'?'light':'dark';setTheme(t);try{localStorage.setItem('theme',t)}catch(e){}};
 
-let students=[],editing=null;
-const names={students:'👨‍🎓 ተማሪዎች',news:'📰 ዜና',gallery:'🖼 ፎቶ',messages:'✉️ መልእክት',settings:'⚙️ ቅንብር'};
+let students=[],editing=null,me='';
+const names={students:'👨‍🎓 ተማሪዎች',news:'📰 ዜና',gallery:'🖼 ፎቶ',messages:'✉️ መልእክት',settings:'⚙️ ቅንብር',account:'🔑 የይለፍ ቃል'};
 const note=t=>{$('note').textContent=t};
 async function send(method,path,body,prefer){const r=await api('/rest/v1/'+path,{method,headers:{Prefer:prefer||'return=minimal'},body:body&&JSON.stringify(body)});if(!r.ok){note('❌ አልተሳካም ('+r.status+')። ካልሠራ ወጥተው ይግቡ');throw 0}note('✅ ተሳክቷል')}
 const shrink=f=>new Promise((ok,no)=>{const i=new Image(),u=URL.createObjectURL(f);i.onload=()=>{const k=Math.min(1,1000/Math.max(i.width,i.height)),c=document.createElement('canvas');c.width=i.width*k;c.height=i.height*k;c.getContext('2d').drawImage(i,0,0,c.width,c.height);URL.revokeObjectURL(u);ok(c.toDataURL('image/jpeg',.72))};i.onerror=()=>{note('❌ ፎቶውን ማንበብ አልተቻለም');no()};i.src=u});
@@ -67,7 +68,7 @@ const list=students.filter(r=>(!g||r.grade===g)&&(r.student_name+' '+r.phone).to
 $('students').replaceChildren(...list.map(r=>{const d=el('div',null,'card');d.append(el('h3',r.student_name));for(const k in cols)if(k!=='student_name'&&k!=='status')d.append(el('div',cols[k]+'፦ '+(k==='created_at'?day(r[k]):r[k]||'-')));
 const s=el('select');for(const v of['አዲስ','ተቀባይነት አግኝቷል','በመጠባበቅ','ውድቅ'])s.append(el('option',v));s.value=r.status;s.onchange=async()=>{await send('PATCH','students?id=eq.'+r.id,{status:s.value});r.status=s.value;showStudents()};
 const p=el('p');p.append(s);d.append(p,del('students',r.id));return d}));if(!list.length)$('students').textContent='ምንም ምዝገባ የለም'}
-async function load(t){try{
+async function load(t){if(t==='account')return;try{
 if(t==='settings'){const s=await get('settings?select=*');s.forEach(x=>{const f=$('s_'+x.key);if(f)f.value=x.value||''});return}
 const rows=await get(t+'?select=*&order=created_at.desc'+(t==='students'?'':'&limit=50'));
 if(t==='students'){students=rows;showStudents();return}
@@ -80,12 +81,16 @@ d.append(del(t,r.id));return d}));if(!rows.length)$(t).textContent='ምንም �
 const tabs=document.querySelector('nav');
 function tab(n){document.querySelectorAll('[data-tab]').forEach(d=>d.hidden=d.dataset.tab!==n);tabs.querySelectorAll('button').forEach(b=>b.classList.toggle('on',b.dataset.t===n));note('');load(n)}
 function start(){for(const k in names){const b=el('button',names[k]);b.type='button';b.dataset.t=k;b.onclick=()=>tab(k);tabs.append(b)}const o=el('button','🚪 ውጣ');o.onclick=()=>location.reload();tabs.append(o);tab('students')}
-$('login').onsubmit=async e=>{e.preventDefault();$('lm').textContent='';try{const r=await api('/auth/v1/token?grant_type=password',{method:'POST',body:JSON.stringify({email:$('email').value.trim(),password:$('pass').value})});if(!r.ok)throw 0;token=(await r.json()).access_token;$('login').hidden=true;$('dash').hidden=false;start()}catch(x){$('lm').textContent='❌ ኢሜይል ወይም የይለፍ ቃል ተሳስቷል'}};
+$('login').onsubmit=async e=>{e.preventDefault();$('lm').textContent='';try{const r=await api('/auth/v1/token?grant_type=password',{method:'POST',body:JSON.stringify({email:$('email').value.trim(),password:$('pass').value})});if(!r.ok)throw 0;token=(await r.json()).access_token;me=$('email').value.trim();$('login').hidden=true;$('dash').hidden=false;start()}catch(x){$('lm').textContent='❌ ኢሜይል ወይም የይለፍ ቃል ተሳስቷል'}};
 const resetNews=()=>{editing=null;$('nf').reset();$('nh').textContent='አዲስ ዜና';$('nc').hidden=true};$('nc').onclick=resetNews;
 function busy(form,fn){form.onsubmit=async e=>{e.preventDefault();const b=form.querySelector('button');b.disabled=true;note('እየተላከ ነው…');try{await fn()}catch(x){}b.disabled=false}}
 busy($('nf'),async()=>{const d={title:$('nt').value,body:$('nb').value};if($('ni').files[0])d.image=await shrink($('ni').files[0]);if(editing)await send('PATCH','news?id=eq.'+editing.id,d);else await send('POST','news',d);resetNews();load('news')});
 busy($('gf'),async()=>{await send('POST','gallery',{caption:$('gc').value,image:await shrink($('gi').files[0])});$('gf').reset();load('gallery')});
 busy($('sf'),async()=>{await send('POST','settings?on_conflict=key',['phone','address','principal','reg_open'].map(k=>({key:k,value:$('s_'+k).value})),'resolution=merge-duplicates,return=minimal')});
+$('pf').onsubmit=async e=>{e.preventDefault();const say=t=>{$('pm').textContent=t};
+if($('np').value!==$('np2').value)return say('❌ ሁለቱ አዲስ የይለፍ ቃሎች አይመሳሰሉም');say('እየተቀየረ ነው…');
+try{const a=await api('/auth/v1/token?grant_type=password',{method:'POST',body:JSON.stringify({email:me,password:$('old').value})});if(!a.ok)return say('❌ አሁን ያለው የይለፍ ቃል ተሳስቷል');token=(await a.json()).access_token;
+const r=await api('/auth/v1/user',{method:'PUT',body:JSON.stringify({password:$('np').value})});if(!r.ok)return say('❌ አልተቀየረም። ሌላ ጠንካራ የይለፍ ቃል ይሞክሩ');e.target.reset();say('✅ የይለፍ ቃሉ ተቀይሯል')}catch(x){say('❌ ኢንተርኔትዎን ይፈትሹ')}};
 $('q').oninput=showStudents;$('fg').onchange=showStudents;
 $('csv').onclick=()=>{const c=v=>{v=String(v??'');if(/^[=+\-@]/.test(v))v="'"+v;return '"'+v.replace(/"/g,'""')+'"'};const t=[Object.values(cols),...students.map(r=>Object.keys(cols).map(k=>r[k]))].map(a=>a.map(c).join(',')).join('\n');const a=el('a');a.href=URL.createObjectURL(new Blob(['\ufeff'+t],{type:'text/csv'}));a.download='students.csv';a.click()};
 </script></body></html>
